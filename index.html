@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>حيط الصف</title>
+  <style>
+    body { margin: 0; padding: 2rem 1.5rem 3rem; font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background: #f4efe4; color: #1d1c1a; }
+    h1 { margin: 0; font-size: 3rem; }
+    #count { margin: .2rem 0 1.5rem; font-size: 1.3rem; color: #4b4840; }
+    main { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+    article { padding: .9rem 1.1rem; border: 2px solid #1d1c1a; border-radius: 14px; background: #fffcf5; }
+    h2 { margin: 0; font-size: 1.5rem; line-height: 1.4; }
+    p { margin: .2rem 0 0; line-height: 1.6; overflow-wrap: anywhere; }
+    small { color: #4b4840; direction: ltr; unicode-bidi: isolate; }
+  </style>
+</head>
+<body>
+  <h1>حيط الصف</h1>
+  <p id="count">بنجيب الأسامي…</p>
+  <main id="wall"></main>
+
+  <script>
+    // On GitHub Pages (https://OWNER.github.io/REPO/) it knows the repository by itself. Anywhere else: index.html?repo=OWNER/REPO
+    const asked = new URLSearchParams(location.search).get('repo');
+    const repo = asked || `${location.hostname.split('.')[0]}/${location.pathname.split('/').filter(Boolean)[0] || 'class-wall'}`;
+    const wall = document.getElementById('wall');
+    const count = document.getElementById('count');
+    const seen = new Map(); // file → its card: only new files are downloaded
+
+    function card(name, text) {
+      const lines = text.split('\n').map((l) => l.replace(/^[#\-*\s]+/, '').replaceAll('**', '').trim()).filter(Boolean);
+      const [title, rest] = lines.length > 1 ? [lines[0], lines.slice(1)] : [name, lines];
+      const el = document.createElement('article');
+      const add = (tag, value) => { const e = document.createElement(tag); e.dir = 'auto'; e.textContent = value; el.append(e); };
+      add('h2', title);
+      rest.slice(0, 4).forEach((line) => add('p', line));
+      if (title !== name) add('small', name);
+      return el;
+    }
+
+    async function load() {
+      try {
+        const res = await fetch(`https://api.github.com/repos/${repo}/contents/wall`);
+        if (!res.ok) throw new Error(res.status);
+        const files = (await res.json()).filter((f) => f.type === 'file' && !/^[_.]/.test(f.name));
+        for (const f of files) {
+          if (seen.has(f.name)) continue;
+          seen.set(f.name, true);
+          wall.prepend(card(f.name.replace(/\.\w+$/, ''), await (await fetch(f.download_url)).text()));
+        }
+        count.textContent = files.length ? `${files.length} لهسا` : 'لسّا فاضي. مين أول واحد؟';
+      } catch {
+        if (!seen.size) count.textContent = 'ما قدرت أقرأ المشروع من GitHub. تأكد إنه Public وفيه مجلد اسمه wall';
+      }
+    }
+
+    load();
+    // GitHub answers 60 times an hour for each address, so not more often than this
+    setInterval(() => { if (!document.hidden) load(); }, 70_000);
+  </script>
+</body>
+</html>
